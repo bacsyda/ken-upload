@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Ken Upload</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;background:#11161d;color:#e8edf3;font:13px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+#side{position:fixed;left:0;top:0;bottom:0;width:240px;background:#1a212b;border-right:1px solid #2c3644;display:flex;flex-direction:column;padding:10px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand img{width:34px;height:34px}
+.brand b{font-size:16px}
+#prog{color:#93a1b2;margin:4px 0 8px}
+#list{flex:1;overflow-y:auto;min-height:0}
+.g h3{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:10px 0 4px}
+.add{padding:1px 8px;font-size:12px}
+.t{display:flex;justify-content:space-between;width:100%;margin-bottom:3px;font:inherit;color:inherit;text-align:left;background:#141a22;border:1px solid #2c3644;border-left:4px solid var(--c);border-radius:6px;padding:7px 9px;cursor:pointer}
+.t.sel{background:var(--c);color:#0b1016;border-color:var(--c)}
+.t.done .n{text-decoration:line-through;opacity:.6}
+#foot{border-top:1px solid #2c3644;padding-top:8px;margin-top:8px;color:#93a1b2;font-size:12px}
+#foot button{width:100%;margin-top:6px}
+#bar{position:fixed;left:240px;right:0;top:0;height:150px;background:#1a212b;border-bottom:1px solid #2c3644;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.r{display:flex;gap:6px;align-items:center}
+button,input,textarea{font:inherit;color:inherit;background:#141a22;border:1px solid #2c3644;border-radius:6px;padding:6px 10px}
+button{cursor:pointer;white-space:nowrap}
+button:disabled,input:disabled,textarea:disabled{opacity:.45;cursor:default}
+button.m{background:linear-gradient(135deg,#7b2ff0,#2f78e8);border-color:#5b4ee8;color:#fff;font-weight:600}
+button.on{background:#1a8a4a;border-color:#1a8a4a;color:#fff}
+button.x{color:#ff8b7a}
+input{min-width:0}
+#vf{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#93a1b2}
+#msg{color:#4cc982;min-width:120px}
+#name{width:170px}#url{flex:1}#tags{width:240px}
+#cap{flex:1;height:50px;resize:none}
+</style></head><body>
+<div id="side">
+  <div class="brand"><img src="assets/logo.png" alt=""><b>Ken Upload</b></div>
+  <div id="prog"></div><div id="list"></div>
+  <div id="foot"><span id="ver"></span> <span id="us"></span><button id="ub">Kiểm tra cập nhật</button></div>
+</div>
+<div id="bar">
+  <div class="r"><button class="m" id="pick">Chọn video</button><span id="vf"></span>
+    <button class="m" id="inj">Đưa video vào trang</button><button id="copy">Chép caption và hashtag</button>
+    <button id="done"></button><span id="msg"></span></div>
+  <div class="r"><input id="name" aria-label="Tên kênh"><input id="url" aria-label="Trang đăng video"><button id="rl">Tải lại trang</button><button id="del" class="x">Xóa kênh</button></div>
+  <div class="r"><textarea id="cap" placeholder="Caption của kênh này"></textarea><input id="tags" placeholder="#hashtag"><button id="all">Dùng cho tất cả kênh</button></div>
+</div>
+<script>
+const P={tt:{n:'TikTok',c:'#34c7c3',u:'https://www.tiktok.com/tiktokstudio/upload'},sp:{n:'Shopee',c:'#ff7458',u:'https://banhang.shopee.vn/'},fb:{n:'Fanpage',c:'#6c9cff',u:'https://www.facebook.com/reels/create'},ot:{n:'Khác',c:'#b79cff',u:'https://www.google.com/'}};
+let S,V='',U={t:'idle'};const $=i=>document.getElementById(i);
+const cur=()=>S.ch.find(c=>c.id===S.sel);
+const save=()=>api.set(S);
+function msg(t){$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',3000);}
+function pick(c){S.sel=c.id;save();api.select(c.id);side();bar();}
+function add(p){const n=S.ch.filter(c=>c.p===p).length+1;const c={id:'c'+Date.now().toString(36),p,name:P[p].n+' '+n,url:P[p].u,cap:'',tags:'',done:false};S.ch.push(c);pick(c);}
+async function del(){
+  const c=cur();if(!c||!confirm('Xóa kênh "'+c.name+'"? Phiên đăng nhập của kênh này cũng bị xóa.'))return;
+  const i=S.ch.indexOf(c);S.ch.splice(i,1);const n=S.ch[i]||S.ch[i-1];S.sel=n?n.id:null;
+  save();await api.remove(c.id);api.select(S.sel);side();bar();
+}
+function side(){
+  const l=$('list');l.textContent='';
+  Object.keys(P).forEach(p=>{
+    const g=document.createElement('div');g.className='g';
+    const h=document.createElement('h3');const t=document.createElement('span');t.textContent=P[p].n;t.style.color=P[p].c;h.appendChild(t);
+    const a=document.createElement('button');a.className='add';a.textContent='+ Thêm';a.onclick=()=>add(p);h.appendChild(a);g.appendChild(h);
+    S.ch.filter(c=>c.p===p).forEach(c=>{
+      const b=document.createElement('button');b.className='t'+(c.id===S.sel?' sel':'')+(c.done?' done':'');b.style.setProperty('--c',P[p].c);
+      const n=document.createElement('span');n.className='n';n.textContent=c.name;b.appendChild(n);
+      if(c.done){const k=document.createElement('span');k.textContent='Đã đăng';b.appendChild(k);}
+      b.onclick=()=>pick(c);g.appendChild(b);
+    });
+    l.appendChild(g);
+  });
+  $('prog').textContent=S.ch.filter(c=>c.done).length+'/'+S.ch.length+' kênh đã đăng hôm nay';
+}
+function bar(){
+  const c=cur(),off=!c;
+  ['name','url','cap','tags','rl','copy','done','inj','del','all'].forEach(i=>$(i).disabled=off);
+  $('name').value=c?c.name:'';$('url').value=c?c.url:'';$('cap').value=c?c.cap:'';$('tags').value=c?c.tags:'';
+  $('done').textContent=c&&c.done?'Đã đăng hôm nay':'Đánh dấu đã đăng';$('done').className=c&&c.done?'on':'';
+  $('vf').textContent=V?V.split(/[\\/]/).pop():(off?'Chưa có kênh nào, bấm + Thêm bên trái':'Chưa chọn video');
+}
+function upd(){
+  const m={idle:['Kiểm tra cập nhật',''],checking:['Đang kiểm tra...',''],none:['Kiểm tra cập nhật','Đang dùng bản mới nhất'],available:['Tải bản '+U.v,'Có bản mới '+U.v],progress:['Đang tải '+U.pct+'%',''],ready:['Khởi động lại để cập nhật','Đã tải xong bản '+U.v],error:['Kiểm tra cập nhật','Lỗi: '+U.m],dev:['Kiểm tra cập nhật','Chỉ kiểm tra được trên bản đã cài']}[U.t];
+  $('ub').textContent=m[0];$('us').textContent=m[1];$('ub').disabled=U.t==='checking'||U.t==='progress';
+}
+$('ub').onclick=()=>{if(U.t==='available')api.updDownload();else if(U.t==='ready')api.updInstall();else api.updCheck();};
+$('pick').onclick=async()=>{V=await api.pick();bar();};
+$('inj').onclick=async()=>{
+  const r=await api.inject();
+  msg({ok:'Đã đưa video vào trang','no-video':'Hãy chọn video trước','no-input':'Trang chưa có ô tải lên, hãy mở trang đăng rồi thử lại',error:'Không đưa được, hãy kéo thả file vào trang','no-tab':'Chưa mở kênh nào'}[r]||r);
+};
+$('copy').onclick=async()=>{const c=cur();await api.copy((c.cap+(c.tags?'\n\n'+c.tags:'')).trim());msg('Đã chép caption và hashtag');};
+$('done').onclick=()=>{const c=cur();c.done=!c.done;save();side();bar();};
+$('rl').onclick=()=>{const c=cur();if(/^https?:\/\//.test(c.url))api.reload(c.id,c.url);else msg('Địa chỉ không hợp lệ');};
+$('del').onclick=del;
+$('all').onclick=()=>{const c=cur();S.ch.forEach(x=>{x.cap=c.cap;x.tags=c.tags;});save();msg('Đã áp dụng cho tất cả kênh');};
+$('name').oninput=e=>{cur().name=e.target.value;save();side();};
+$('url').oninput=e=>{cur().url=e.target.value;save();};
+$('cap').oninput=e=>{cur().cap=e.target.value;save();};
+$('tags').oninput=e=>{cur().tags=e.target.value;save();};
+api.onUpd(d=>{U=d;upd();});
+api.version().then(v=>$('ver').textContent='Phiên bản '+v);
+api.get().then(r=>{S=r.state;V=r.video;if(!cur()&&S.ch[0])S.sel=S.ch[0].id;side();bar();upd();});
+</script></body></html>
